@@ -16,7 +16,7 @@ PHP Compatibility Scanner helps you assess whether your site’s code (plugins a
 From [BrightLeaf Digital](https://brightleafdigital.io/), makers of the GravityOps add-ons for Gravity Forms.
 
 What the plugin does (at a glance):
-- Compares your current runtime PHP (baseline) to a selected target PHP version (8.0–8.5).
+- Compares your current runtime PHP (baseline) to a selected target PHP version (8.0–8.6).
 - Scans plugins and themes, then highlights only the new issues that would appear on the target version (the “delta”).
 - Shows results in a clear report on the Tools screen and adds small badges on the Plugins list screen.
 - Lets you pause, resume, or stop a running scan.
@@ -26,7 +26,7 @@ Important limitations of static analysis:
 
 == Features ==
 
-- Select a target PHP version (8.0, 8.1, 8.2, 8.3, 8.4, 8.5)
+- Select a target PHP version (8.0, 8.1, 8.2, 8.3, 8.4, 8.5, 8.6)
 - Scan all plugins or select specific ones
 - Scan all themes or select specific ones, with an option to also scan a parent if a child theme is selected
 - Pause/Resume/Stop controls for long scans
@@ -44,7 +44,7 @@ Important limitations of static analysis:
 == Frequently Asked Questions ==
 
 = What PHP versions can I target? =
-You can select one of: 8.0, 8.1, 8.2, 8.3, 8.4, or 8.5.
+You can select one of: 8.0, 8.1, 8.2, 8.3, 8.4, 8.5, or 8.6.
 
 = What is the minimum PHP version required to run this plugin? =
 The plugin requires PHP 7.4+ to run.

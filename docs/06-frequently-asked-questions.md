@@ -1,10 +1,10 @@
 # Frequently Asked Questions
 
 **Q1: What PHP versions can I target?**
-**A1:** 8.0, 8.1, 8.2, 8.3, 8.4 and 8.5 — but only versions newer than the one your site runs today appear in the list.
+**A1:** 8.0, 8.1, 8.2, 8.3, 8.4, 8.5 and 8.6 — but only versions newer than the one your site runs today appear in the list.
 
 **Q2: Why is the Target PHP list empty?**
-**A2:** Your site already runs the newest version the scanner supports (PHP 8.5), so there is no newer version to compare against yet.
+**A2:** Your site already runs the newest version the scanner supports (PHP 8.6), so there is no newer version to compare against yet.
 
 **Q3: Does the scanner change my code?**
 **A3:** No. It only reads code and reports what it finds.

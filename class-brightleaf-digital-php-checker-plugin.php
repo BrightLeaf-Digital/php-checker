@@ -12,6 +12,7 @@
 use GravityOps\Core\SuiteCore\SuiteCore;
 use PHP_CodeSniffer\Config;
 use PHP_CodeSniffer\Runner;
+use PHP_CodeSniffer\Util\Writers\StatusWriter;
 use PHPCompatibility\Helpers\ScannedCode;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -197,7 +198,7 @@ class BrightLeaf_Digital_Php_Checker_Plugin {
      * @return array<string> Target versions supported by the scanner.
      */
  	private static function get_available_targets(): array {
-		return [ '8.0', '8.1', '8.2', '8.3', '8.4', '8.5' ];
+		return [ '8.0', '8.1', '8.2', '8.3', '8.4', '8.5', '8.6' ];
 	}
 
 	/**
@@ -310,10 +311,15 @@ class BrightLeaf_Digital_Php_Checker_Plugin {
 	/**
 	 * Load the bundled PHP_CodeSniffer only when a scan starts.
 	 *
-	 * PHPCS 3.x does not register its classes with Composer; it ships its own
+	 * PHPCS does not register its classes with Composer; it ships its own
 	 * autoloader. Loading it lazily keeps it off every other request. When another
 	 * plugin (for example Plugin Check) has already declared PHPCS, its copy, standards
 	 * and static state are not ours, so the scan is refused instead of mixing them.
+	 *
+	 * PHPCS 4 writes status output to the STDERR constant, which only exists on the
+	 * command line, and reads it as soon as its status writer class loads. Outside the
+	 * CLI the constant is defined here as an in-memory stream so that class can load;
+	 * each run then redirects the writer to its own buffer (see run_phpcs_embedded()).
 	 *
 	 * @return string Empty on success, otherwise a message explaining the failure.
 	 */
@@ -329,17 +335,41 @@ class BrightLeaf_Digital_Php_Checker_Plugin {
 		if ( ! file_exists( $autoloader ) ) {
 			return 'The bundled PHP_CodeSniffer is missing. Reinstall the plugin.';
 		}
+		if ( ! defined( 'STDERR' ) ) {
+			define( 'STDERR', fopen( 'php://memory', 'w+b' ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- In-memory stream, not a file on disk.
+		}
 		require_once $autoloader;
 		$loaded = true;
 		return '';
 	}
 
 	/**
+	 * Point the PHPCS status writer at another stream.
+	 *
+	 * @param resource $stream Stream to write PHPCS status output to.
+	 * @return resource|null The previous stream, or null when the writer could not be redirected.
+	 */
+	private static function swap_phpcs_status_stream( $stream ) {
+		if ( ! class_exists( StatusWriter::class ) || ! property_exists( StatusWriter::class, 'stream' ) ) {
+			return null;
+		}
+		$reflection = new ReflectionProperty( StatusWriter::class, 'stream' );
+		if ( PHP_VERSION_ID < 80100 ) {
+			$reflection->setAccessible( true ); // Required before PHP 8.1, deprecated in 8.5.
+		}
+		$previous = $reflection->getValue();
+		$reflection->setValue( null, $stream );
+		return $previous;
+	}
+
+	/**
 	 * Reset the static state PHPCS and PHPCompatibility keep between runs.
 	 *
 	 * Both assume one run per process. A scan runs PHPCS several times in one request
-	 * (baseline and target), so without a reset the second run ignores its --report-file,
-	 * --report and --extensions options and reuses the first run's testVersion.
+	 * (baseline and target), so without a reset the second run reuses the first run's
+	 * testVersion. Config::$overriddenDefaults was static before PHPCS 4 (and then made
+	 * the second run ignore its --report-file, --report and --extensions options); it is
+	 * per-instance since PHPCS 4, so it is only reset while it is still static.
 	 *
 	 * @return void
 	 */
@@ -354,6 +384,9 @@ class BrightLeaf_Digital_Php_Checker_Plugin {
 				continue;
 			}
 			$reflection = new ReflectionProperty( $class, $property );
+			if ( ! $reflection->isStatic() ) {
+				continue;
+			}
 			if ( PHP_VERSION_ID < 80100 ) {
 				$reflection->setAccessible( true ); // Required before PHP 8.1, deprecated in 8.5.
 			}
@@ -385,6 +418,7 @@ class BrightLeaf_Digital_Php_Checker_Plugin {
 				return [ 1, '', 'Failed to create temp file for report.', $cmd ];
 			}
 			$args = [
+				'-q',
 				'--report=json',
 				'--report-file=' . $report_file,
 				'--standard=PHPCompatibilityWP',
@@ -410,12 +444,21 @@ class BrightLeaf_Digital_Php_Checker_Plugin {
 			$_SERVER['argv'] = $argv;
 			self::reset_phpcs_state();
 			$runner = new Runner();
-			// PHPCS prints its timing line to stdout, which would corrupt the AJAX JSON response.
+			// PHPCS 4 sends status and error messages to its status writer; capture them per run.
+			$status_buffer = fopen( 'php://memory', 'w+b' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- In-memory stream, not a file on disk.
+			$status_prev   = self::swap_phpcs_status_stream( $status_buffer );
+			// Any other PHPCS output would corrupt the AJAX JSON response.
 			ob_start();
 			try {
 				$runner->runPHPCS();
 			} finally {
 				ob_end_clean();
+				if ( null !== $status_prev ) {
+					self::swap_phpcs_status_stream( $status_prev );
+				}
+				rewind( $status_buffer );
+				$status_text = trim( (string) stream_get_contents( $status_buffer ) );
+				fclose( $status_buffer ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- In-memory stream, not a file on disk.
 			}
 			// Restore argv globals.
 			if ( null !== $argv_backup ) {
@@ -429,6 +472,24 @@ class BrightLeaf_Digital_Php_Checker_Plugin {
 			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Reading local temp file, not remote URL
 			$json = is_readable( $report_file ) ? (string) file_get_contents( $report_file ) : '';
 			$code = 0;
+			if ( '' === trim( $json ) ) {
+				if ( false !== strpos( $status_text, 'No files were checked' ) ) {
+					// PHPCS 4 stops with an error when no PHP file is left to scan; PHPCS 3 reported nothing found.
+					$json = (string) wp_json_encode(
+						[
+							'totals' => [
+								'errors'   => 0,
+								'warnings' => 0,
+								'fixable'  => 0,
+							],
+							'files'  => [],
+						]
+					);
+				} elseif ( '' !== $status_text ) {
+					$err  = $status_text;
+					$code = 1;
+				}
+			}
 		} catch ( Throwable $e ) {
 			$err  = $e->getMessage();
 			$code = 1;

@@ -2,7 +2,7 @@
 /**
  * Prune development-only files from vendor/ after Composer installs or updates.
  *
- * The scanner ships the full PHPCS / PHPCompatibility / WPCS stack, whose tests,
+ * The scanner ships the full PHPCS / PHPCompatibility stack, whose tests,
  * docs, examples and CLI binaries are large and never used at runtime. The shared
  * release workflow only removes shell scripts, so the pruning lives here and runs
  * on every install. Symlinks are never followed or deleted through, so the local
