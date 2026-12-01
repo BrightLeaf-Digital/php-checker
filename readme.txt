@@ -3,7 +3,7 @@ Contributors: eitanatbrightleaf
 Tags: php, compatibility, plugins, themes, scan
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.1.2
+Stable tag: 1.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -101,6 +101,14 @@ BrightLeaf Digital: [Privacy Policy](https://brightleafdigital.io/privacy/). Tru
 
 == Changelog ==
 
+= 1.2.0 | Dec 1, 2026 =
+- Added PHP 8.6 as a scan target.
+- Updated the scanning engine and its PHP compatibility rules to their latest versions.
+- A plugin with no PHP files is reported as compatible instead of failing the scan.
+- When a scan cannot run, the reason is now shown as the error.
+- Tested with WordPress 7.2.
+- Updated the GravityOps shared library.
+
 = 1.1.2 | Nov 15, 2026 =
 - Added a one-time request to rate the plugin on WordPress.org, shown after two completed scans or two weeks, whichever comes first. You can dismiss it or ask to be reminded later; uninstalling removes its saved settings.
 - Added an FAQ on what to do with scan results, and a note about BrightLeaf Digital.
@@ -127,6 +135,3 @@ BrightLeaf Digital: [Privacy Policy](https://brightleafdigital.io/privacy/). Tru
 - Temporary scan report files are now cleaned up after each scan.
 - Tested with WordPress 7.1 and PHP 8.5.
 - Corrected the menu and folder names in the installation steps.
-
-= 1.0.1 =
-- Add support for PHP 8.5
