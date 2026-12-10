@@ -4,6 +4,8 @@
  * transients and any per-job scan locks left behind by an interrupted request.
  */
 
+use GravityOps\Core\SuiteCore\SuiteCore;
+
 if ( ! defined( 'ABSPATH' ) || ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 	exit;
 }
@@ -48,4 +50,16 @@ if ( is_multisite() ) {
 	}
 } else {
 	brightleaf_digital_php_checker_uninstall_site();
+}
+
+// GravityOps data shared by every suite plugin (catalog, update recorder, cron health) goes
+// with the last one. WordPress does not load the plugin for uninstall.php, so load the
+// bundled (Strauss-prefixed) core first; the guard covers an older bundled core.
+foreach ( [ __DIR__ . '/vendor/autoload.php', __DIR__ . '/vendor/GOPCS/autoload.php' ] as $brightleaf_digital_php_checker_autoload ) {
+	if ( file_exists( $brightleaf_digital_php_checker_autoload ) ) {
+		require_once $brightleaf_digital_php_checker_autoload;
+	}
+}
+if ( method_exists( SuiteCore::class, 'uninstall' ) ) {
+	SuiteCore::uninstall( plugin_basename( __DIR__ . '/class-brightleaf-digital-php-checker-plugin.php' ) );
 }

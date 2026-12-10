@@ -55,7 +55,8 @@
       ],
       "delete_vendor_packages": true,
       "update_call_sites": [
-        "class-brightleaf-digital-php-checker-plugin.php"
+        "class-brightleaf-digital-php-checker-plugin.php",
+        "uninstall.php"
       ],
       "exclude_from_copy": {
         "file_patterns": [
