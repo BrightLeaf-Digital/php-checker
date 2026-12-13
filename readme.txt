@@ -3,7 +3,7 @@ Contributors: eitanatbrightleaf
 Tags: php, compatibility, plugins, themes, scan
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.2.0
+Stable tag: 1.2.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -101,6 +101,10 @@ BrightLeaf Digital: [Privacy Policy](https://brightleafdigital.io/privacy/). Tru
 
 == Changelog ==
 
+= 1.2.1 | Dec 13, 2026 =
+- Fixed a fatal error that could stop the plugin from loading on PHP 7.4 to 8.1 because a bundled library required PHP 8.2. Every release is now checked against the plugin's minimum PHP version.
+- Updated the GravityOps shared library to 2.3.0: if a plugin update leaves GravityOps plugins inactive, the dashboard offers to turn them back on, for the whole network or for the sites they were active on; the data GravityOps plugins share is removed when the last of them is uninstalled; and dashboard actions keep working while GravityOps plugins with different library versions are installed side by side.
+
 = 1.2.0 | Dec 1, 2026 =
 - Added PHP 8.6 as a scan target.
 - Updated the scanning engine and its PHP compatibility rules to their latest versions.
@@ -127,11 +131,3 @@ BrightLeaf Digital: [Privacy Policy](https://brightleafdigital.io/privacy/). Tru
 - The scanning engine now loads only while a scan is running, keeping it off every other admin page. If another plugin has already loaded its own copy of the engine (for example Plugin Check), the scan stops with a clear message instead of giving unreliable results.
 - Fixed a possible error on the Plugins screen when another plugin passes unexpected plugin information.
 - Added a Community Help section and an External services section to this readme.
-
-= 1.0.2 | Oct 22, 2026 =
-- Fix: scans reported every plugin and theme as compatible because the scanning engine did not load.
-- Fix: a scan that cannot run is now reported as failed instead of compatible.
-- Single-file plugins (such as Hello Dolly) can now be scanned and show a result badge.
-- Temporary scan report files are now cleaned up after each scan.
-- Tested with WordPress 7.1 and PHP 8.5.
-- Corrected the menu and folder names in the installation steps.
