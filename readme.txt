@@ -3,7 +3,7 @@ Contributors: eitanatbrightleaf
 Tags: php, compatibility, plugins, themes, scan
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.2.1
+Stable tag: 1.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -103,6 +103,11 @@ BrightLeaf Digital: [Privacy Policy](https://brightleafdigital.io/privacy/). Tru
 
 == Changelog ==
 
+= 1.3.0 | Dec 13, 2026 =
+- The full report of your last completed scan is now saved and shown again when you return to the scanner page, with the scan date, target and PHP version. A Clear saved report button removes it, and uninstalling removes it too.
+- Scanning without JavaScript now covers themes as well as plugins and checks one item per page reload, so large scans no longer have to finish in a single request. A Stop button ends the scan early.
+- Compatible plugins and themes are now listed by name at the end of every report.
+
 = 1.2.1 | Dec 13, 2026 =
 - Fixed a fatal error that could stop the plugin from loading on PHP 7.4 to 8.1 because a bundled library required PHP 8.2. Every release is now checked against the plugin's minimum PHP version.
 - Updated the GravityOps shared library to 2.3.0: if a plugin update leaves GravityOps plugins inactive, the dashboard offers to turn them back on, for the whole network or for the sites they were active on; the data GravityOps plugins share is removed when the last of them is uninstalled; and dashboard actions keep working while GravityOps plugins with different library versions are installed side by side.
@@ -127,9 +132,3 @@ BrightLeaf Digital: [Privacy Policy](https://brightleafdigital.io/privacy/). Tru
 - The scan screen now says when it cannot reach your server instead of retrying silently.
 - Pausing or stopping while a large plugin is being scanned is no longer lost.
 - Uninstalling the plugin now removes its stored scan data.
-
-= 1.1.0 | Nov 10, 2026 =
-- Joins the GravityOps suite: the plugin now includes the shared GravityOps library, which adds the GravityOps dashboard with other free and premium tools, announcements and an optional newsletter signup.
-- The scanning engine now loads only while a scan is running, keeping it off every other admin page. If another plugin has already loaded its own copy of the engine (for example Plugin Check), the scan stops with a clear message instead of giving unreliable results.
-- Fixed a possible error on the Plugins screen when another plugin passes unexpected plugin information.
-- Added a Community Help section and an External services section to this readme.
