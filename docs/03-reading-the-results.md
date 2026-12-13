@@ -23,7 +23,7 @@ Plugins and themes with new issues are listed under **Plugins** and **Themes** h
 
 Up to 300 new issues are kept for each plugin or theme.
 
-Plugins and themes that had **no** new issues are not listed one by one. After a scan that ran to completion, an item you selected that does not appear under **Plugins**, **Themes** or the could-not-be-scanned notice had no new issues.
+Plugins and themes that had **no** new issues are listed under a **Compatible** heading at the end of the report.
 
 After you click **Stop**, the report covers only the items that were finished before the scan stopped. Items it had not reached yet were not checked, even though they are not listed as having issues and the green "no new issues" notice may still appear — run a new scan to check them.
 
@@ -55,4 +55,13 @@ A few things to know about the badges:
 - Badges are removed automatically **30 days** after the scan, so you are not looking at outdated results.
 - Badges are also removed once your site is running the target PHP version (or newer), since the comparison no longer applies.
 
-The full report itself is not saved. To see the details again, run a new scan.
+------------------------------------------------------------------------
+
+## Saved Report
+
+The full report from the most recent **completed** scan is saved. When you come back to the scanner page, it is shown under **Saved report**, with the date of the scan, the target PHP version, the PHP version it ran on, and whether warnings were included.
+
+- Each completed scan replaces the saved report. A stopped scan does not.
+- The saved report is not removed automatically. Click **Clear saved report** to remove it. Uninstalling the plugin removes it too.
+- Plugins and themes may have been updated since the scan, so run a new scan when you need current results.
+- If your site now runs the target PHP version or newer, the saved report shows a note that the comparison no longer applies.

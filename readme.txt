@@ -18,7 +18,7 @@ From [BrightLeaf Digital](https://brightleafdigital.io/), makers of the GravityO
 What the plugin does (at a glance):
 - Compares your current runtime PHP (baseline) to a selected target PHP version (8.0–8.6).
 - Scans plugins and themes, then highlights only the new issues that would appear on the target version (the “delta”).
-- Shows results in a clear report on the Tools screen and adds small badges on the Plugins list screen.
+- Shows results in a clear report on the Tools screen, saves the report of the last completed scan, and adds small badges on the Plugins list screen.
 - Lets you pause, resume, or stop a running scan.
 
 Important limitations of static analysis:
@@ -31,6 +31,8 @@ Important limitations of static analysis:
 - Scan all themes or select specific ones, with an option to also scan a parent if a child theme is selected
 - Pause/Resume/Stop controls for long scans
 - Clear report of only the new issues between baseline (current runtime) and target
+- Saved report of the last completed scan, shown again when you return to the Tools screen
+- Works without JavaScript: the page scans one item per reload
 - Plugin list badges showing a quick summary for the last scan
 
 == Installation ==

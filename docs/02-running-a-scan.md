@@ -53,6 +53,10 @@ Two buttons appear above the status box while a scan runs:
 
 When the scan finishes, the status box is replaced by the report. See [Reading the Results](03-reading-the-results.md).
 
+### Without JavaScript
+
+If JavaScript is turned off in your browser, the scan still checks one item at a time. The page reloads itself after each item and shows the same status line. If it stops reloading, click **continue the scan**. A **Stop** button ends the scan and shows the results so far. Pause is not available without JavaScript.
+
 ------------------------------------------------------------------------
 
 ## Tips for Large Sites

@@ -58,11 +58,12 @@ Tick **Scan all plugins**, **Scan all themes**, or at least one individual plugi
 ### The scan stopped making progress
 
 - Make sure the scanner page stayed open. The scan only moves forward while the page is open in your browser.
+- If JavaScript is turned off and the page stopped reloading, click **continue the scan**.
 - A very large plugin can take a long time to check on its own. Try scanning it by itself, and check your server's error log for a timeout.
 
 ### "Job not found or expired."
 
-A scan's progress is kept for up to six hours. If you see this message, run a new scan.
+A scan's progress is kept for up to six hours. If you see this message, run a new scan. The report of your last completed scan is still shown under **Saved report**.
 
 ### "The bundled PHP_CodeSniffer is missing. Reinstall the plugin."
 

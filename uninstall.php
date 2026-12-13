@@ -1,6 +1,6 @@
 <?php
 /**
- * Remove the scanner's stored data: the Plugins-screen badge summary, scan job
+ * Remove the scanner's stored data: the Plugins-screen badge summary, the saved report, scan job
  * transients and any per-job scan locks left behind by an interrupted request.
  */
 
@@ -19,6 +19,7 @@ function brightleaf_digital_php_checker_uninstall_site() {
 	global $wpdb;
 
 	delete_option( 'brightleaf_digital_php_checker_last_scan_results' );
+	delete_option( 'brightleaf_digital_php_checker_saved_report' );
 	delete_option( 'brightleaf_digital_php_checker_scan_count' );
 	delete_option( 'brightleaf_digital_php_checker_rating_asked' );
 	delete_option( 'brightleaf_digital_php_checker_review_started_at' );

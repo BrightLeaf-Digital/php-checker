@@ -59,6 +59,9 @@ add_action(
 class BrightLeaf_Digital_Php_Checker_Plugin {
 	const OPT_LAST_SCAN    = 'brightleaf_digital_php_checker_last_scan_results';
 	const OPT_SCAN_COUNT   = 'brightleaf_digital_php_checker_scan_count';
+	const OPT_SAVED_REPORT = 'brightleaf_digital_php_checker_saved_report';
+	const PAGE_SLUG        = 'php-compat-delta';
+	const JOB_QUERY_ARG    = 'brightleaf_digital_php_checker_job';
 	const TRANSIENT_PREFIX = 'brightleaf_digital_php_checker_job_';
 	// Review prompt: shown after this many completed scans or 14 days, whichever comes first.
 	const REVIEW_PREFIX    = 'brightleaf_digital_php_checker_';
@@ -79,6 +82,27 @@ class BrightLeaf_Digital_Php_Checker_Plugin {
 	private static $held_lock = '';
 
 	/**
+	 * Job advanced by this page load when the scan runs without JavaScript.
+	 *
+	 * @var array
+	 */
+	private static $page_job = [];
+
+	/**
+	 * Error from a scan started on this page load without JavaScript.
+	 *
+	 * @var string
+	 */
+	private static $page_error = '';
+
+	/**
+	 * Notice for an action taken on this page load (e.g. clearing the saved report).
+	 *
+	 * @var string
+	 */
+	private static $page_notice = '';
+
+	/**
      * Hook WordPress actions/filters for the plugin lifecycle.
      *
      * - Adds the Tools page.
@@ -93,7 +117,6 @@ class BrightLeaf_Digital_Php_Checker_Plugin {
 		add_action( 'admin_init', [ __CLASS__, 'maybe_prompt_review' ] );
 		add_action( 'admin_enqueue_scripts', [ __CLASS__, 'enqueue_assets' ] );
 		add_filter( 'plugin_row_meta', [ __CLASS__, 'plugin_row_meta_note' ], 10, 2 );
-		add_action( 'wp_ajax_brightleaf_digital_php_checker_scan', [ __CLASS__, 'ajax_scan' ] );
 		// Async job endpoints; the scan advances one item per status poll.
 		add_action( 'wp_ajax_brightleaf_digital_php_checker_scan_start', [ __CLASS__, 'ajax_scan_start' ] );
 		add_action( 'wp_ajax_brightleaf_digital_php_checker_scan_status', [ __CLASS__, 'ajax_scan_status' ] );
@@ -160,12 +183,100 @@ class BrightLeaf_Digital_Php_Checker_Plugin {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return;
 		}
-		add_management_page(
+		$hook = add_management_page(
 			'PHP Compatibility Scanner',
 			'PHP Compatibility Scanner',
 			'manage_options',
-			'php-compat-delta',
+			self::PAGE_SLUG,
 			[ __CLASS__, 'render_page' ]
+		);
+		if ( $hook ) {
+			add_action( 'load-' . $hook, [ __CLASS__, 'handle_page_load' ] );
+		}
+	}
+
+	/**
+	 * Handle the Tools page's form posts and no-JavaScript scan steps before any output.
+	 *
+	 * Without JavaScript the scan runs as the same job the AJAX path uses: the form post
+	 * creates the job and redirects, and each page load then scans one item and refreshes
+	 * itself until the job finishes, so no single request has to scan everything.
+	 *
+	 * @return void
+	 */
+	public static function handle_page_load(): void {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+		// phpcs:disable WordPress.Security.NonceVerification -- Each branch verifies its own nonce before acting.
+		if ( isset( $_POST['brightleaf_digital_php_checker_nonce'] ) ) {
+			check_admin_referer( 'brightleaf_digital_php_checker', 'brightleaf_digital_php_checker_nonce' );
+			if ( isset( $_POST['brightleaf_digital_php_checker_clear_report'] ) ) {
+				delete_option( self::OPT_SAVED_REPORT );
+				self::$page_notice = 'Saved report cleared.';
+				return;
+			}
+			if ( isset( $_POST['brightleaf_digital_php_checker_stop'] ) ) {
+				$job_id = isset( $_POST['job_id'] ) ? sanitize_text_field( wp_unslash( (string) $_POST['job_id'] ) ) : '';
+				$job    = '' !== $job_id ? self::get_job( $job_id ) : [];
+				if ( ! empty( $job ) ) {
+					$job['cancel_requested'] = true;
+					$job['status']           = 'cancelling';
+					$job['updated']          = time();
+					self::save_job( $job );
+					wp_safe_redirect( self::job_step_url( $job_id ) );
+					exit;
+				}
+				self::$page_error = 'Job not found or expired.';
+				return;
+			}
+			$created = self::create_job( self::parse_request( $_POST ) );
+			if ( isset( $created['error'] ) ) {
+				self::$page_error = $created['error'];
+				return;
+			}
+			wp_safe_redirect( self::job_step_url( (string) $created['job']['id'] ) );
+			exit;
+		}
+		if ( isset( $_GET[ self::JOB_QUERY_ARG ] ) ) {
+			$job_id = sanitize_text_field( wp_unslash( (string) $_GET[ self::JOB_QUERY_ARG ] ) );
+			$nonce  = isset( $_GET['_wpnonce'] ) ? sanitize_text_field( wp_unslash( (string) $_GET['_wpnonce'] ) ) : '';
+			if ( ! wp_verify_nonce( $nonce, 'brightleaf_digital_php_checker_job_' . $job_id ) ) {
+				self::$page_error = 'This scan link has expired. Run a new scan.';
+				return;
+			}
+			$job = self::process_next_item( $job_id );
+			if ( empty( $job ) ) {
+				self::$page_error = 'Job not found or expired.';
+				return;
+			}
+			self::$page_job = $job;
+		}
+		// phpcs:enable WordPress.Security.NonceVerification
+	}
+
+	/**
+	 * URL of the Tools page.
+	 *
+	 * @return string Page URL.
+	 */
+	private static function page_url(): string {
+		return admin_url( 'tools.php?page=' . self::PAGE_SLUG );
+	}
+
+	/**
+	 * URL of the next no-JavaScript scan step for a job, with a job-specific nonce.
+	 *
+	 * @param string $job_id Job ID.
+	 * @return string Step URL.
+	 */
+	private static function job_step_url( string $job_id ): string {
+		return add_query_arg(
+			[
+				self::JOB_QUERY_ARG => rawurlencode( $job_id ),
+				'_wpnonce'          => wp_create_nonce( 'brightleaf_digital_php_checker_job_' . $job_id ),
+			],
+			self::page_url()
 		);
 	}
 
@@ -274,24 +385,6 @@ class BrightLeaf_Digital_Php_Checker_Plugin {
 		}
 		sort( $plugins );
 		return $plugins;
-	}
-
-	/**
-     * Run a PHPCompatibility scan via phpcs for the given plugins/paths.
-     *
-     * @param string $php_minor        Target PHP version (major.minor).
-     * @param bool   $include_warnings Whether to include warnings in results.
-     * @param array  $plugin_slugs     Plugin slugs to scan.
-     * @param array  $extra_excludes   Extra sniff codes to exclude.
-     * @return array{0:int,1:string,2:string,3:string} Process result [code, stdout, stderr, cmd].
-     */
- 	private static function phpcs_scan( string $php_minor, bool $include_warnings, array $plugin_slugs, array $extra_excludes ): array {
-		$paths = [];
-		foreach ( $plugin_slugs as $slug ) {
-			$paths[] = WP_PLUGIN_DIR . '/' . $slug; }
-		if ( empty( $paths ) ) {
-			$paths[] = WP_PLUGIN_DIR; }
-		return self::phpcs_scan_paths( $php_minor, $include_warnings, $paths, $extra_excludes );
 	}
 
 	/**
@@ -685,10 +778,10 @@ class BrightLeaf_Digital_Php_Checker_Plugin {
 		$themes_all         = false;
 		$sel_themes         = [];
 		$scan_parent_child  = true; // Option enabled by default.
-		$extra_excludes     = [];
 		$extra_excludes_raw = '';
 
-		if ( $nonce_ok ) {
+		// Refill the form only when a no-JavaScript scan could not start, so its choices can be corrected.
+		if ( $nonce_ok && isset( $_POST['brightleaf_digital_php_checker_target'] ) ) {
 			$parsed = self::parse_request( $_POST ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce already verified above.
 			[
 				'target'             => $selected_target,
@@ -698,7 +791,6 @@ class BrightLeaf_Digital_Php_Checker_Plugin {
 				'themes_all'         => $themes_all,
 				'themes'             => $sel_themes,
 				'scan_parent_child'  => $scan_parent_child,
-				'extra_excludes'     => $extra_excludes,
 				'extra_excludes_raw' => $extra_excludes_raw,
 			]       = $parsed;
 		}
@@ -722,7 +814,15 @@ class BrightLeaf_Digital_Php_Checker_Plugin {
 		echo '<p>🧩 Browse our free <a href="https://brightleafdigital.io/code/" target="_blank" rel="noopener noreferrer">code snippet library</a>, and manage snippets with GitHub-based version control using <a href="https://brightleafdigital.io/gravityops-code-snippet-manager/" target="_blank" rel="noopener noreferrer">GravityOps Code Snippet Manager</a>.</p>';
 		echo '</div>';
 
-		echo '<form id="brightleaf-digital-php-checker-form" method="post">';
+		if ( '' !== self::$page_error ) {
+			echo '<div class="notice notice-error"><p>' . esc_html( self::$page_error ) . '</p></div>';
+		}
+		if ( '' !== self::$page_notice ) {
+			echo '<div class="notice notice-success"><p>' . esc_html( self::$page_notice ) . '</p></div>';
+		}
+
+		// Post to the bare page URL so a new scan started from a step page does not also advance the old job.
+		echo '<form id="brightleaf-digital-php-checker-form" method="post" action="' . esc_url( self::page_url() ) . '">';
 		wp_nonce_field( 'brightleaf_digital_php_checker', 'brightleaf_digital_php_checker_nonce' );
 		echo '<table class="form-table"><tbody>';
 		echo '<tr><th><label for="brightleaf-digital-php-checker-target">Target PHP</label></th><td><select id="brightleaf-digital-php-checker-target" name="brightleaf_digital_php_checker_target">';
@@ -777,166 +877,14 @@ class BrightLeaf_Digital_Php_Checker_Plugin {
 		echo '<p><button type="submit" class="button button-primary">Run scan</button></p>';
 		echo '</form>';
 
-		// Results container for AJAX responses.
-		echo '<div id="brightleaf-digital-php-checker-results"></div>';
-
-		// Non-AJAX fallback when directly posting the form (e.g., if JS disabled).
-		if ( $nonce_ok && '' !== $selected_target ) {
-			if ( version_compare( $selected_target, $runtime, '<=' ) ) {
-				echo '<div class="notice notice-error"><p>Target PHP must be greater than runtime PHP ' . esc_html( $runtime ) . '.</p></div>';
-				echo '</div>';
-				return;
-			}
-			$plugins = $scan_all ? $all_plugins : $sel_plugins;
-			if ( empty( $plugins ) ) {
-				echo '<div class="notice notice-warning"><p>No plugins selected. Please choose plugins or enable "Scan all plugins".</p></div>';
-				echo '</div>';
-				return;
-			}
-			$html = self::generate_results_html( $runtime, $selected_target, $include_warnings, $plugins, $extra_excludes );
-			echo $html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML already escaped within generator.
-		}
+		// Results container: a running no-JavaScript scan, otherwise the saved report. A new AJAX scan replaces it.
+		echo '<div id="brightleaf-digital-php-checker-results">';
+		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML already escaped within the builders.
+		echo ! empty( self::$page_job ) ? self::page_job_html( self::$page_job ) : self::saved_report_html();
+		echo '</div>';
 
 		echo '</div>';
 	}
-	/**
-	 * Generate the HTML for scan results, including notices and tables.
-	 *
-	 * Runs baseline and target scans, computes the delta, persists a summary for
-	 * plugin list badges, and returns the HTML string (already escaped within).
-	 *
-	 * @param string $runtime          Runtime PHP version (major.minor).
-	 * @param string $selected_target  Target PHP version (major.minor).
-	 * @param bool   $include_warnings Whether to include warnings.
-	 * @param array  $plugins          Plugin slugs to scan.
-	 * @param array  $extra_excludes   Extra sniff codes to exclude.
-	 * @return string HTML markup for the results.
-	 */
-	private static function generate_results_html( string $runtime, string $selected_target, bool $include_warnings, array $plugins, array $extra_excludes ): string {
-		$html = '';
-
-		// Baseline scan.
-		list( $code1, $json1, $err1, $cmd1 ) = self::phpcs_scan( $runtime, $include_warnings, $plugins, $extra_excludes );
-		if ( 0 !== $code1 ) {
-			$html .= '<div class="notice notice-error"><p>Baseline scan failed (PHP ' . self::h( $runtime ) . ').</p>';
-			$html .= '<p><strong>Command:</strong> <code>' . self::h( $cmd1 ) . '</code></p>';
-			$html .= '<pre style="white-space:pre-wrap">' . self::h( $err1 ?: $json1 ) . '</pre>';
-			$html .= '<p>Try adding the failing sniff(s) to Extra excludes above and rerun.</p></div>';
-			return $html;
-		}
-		$report1 = json_decode( $json1, true );
-		if ( ! is_array( $report1 ) ) {
-			return '<div class="notice notice-error"><p>Could not parse baseline JSON output.</p></div>';
-		}
-
-		// Target scan.
-		list( $code2, $json2, $err2, $cmd2 ) = self::phpcs_scan( $selected_target, $include_warnings, $plugins, $extra_excludes );
-		if ( 0 !== $code2 ) {
-			$html .= '<div class="notice notice-error"><p>Target scan failed (PHP ' . self::h( $selected_target ) . ').</p>';
-			$html .= '<p><strong>Command:</strong> <code>' . self::h( $cmd2 ) . '</code></p>';
-			$html .= '<pre style="white-space:pre-wrap">' . self::h( $err2 ?: $json2 ) . '</pre>';
-			$html .= '<p>Try adding the failing sniff(s) to Extra excludes above and rerun.</p></div>';
-			return $html;
-		}
-		$report2 = json_decode( $json2, true );
-		if ( ! is_array( $report2 ) ) {
-			return '<div class="notice notice-error"><p>Could not parse target JSON output.</p></div>';
-		}
-
-		$delta  = self::compute_delta( $report1, $report2 );
-		$groups = self::group_by_plugin( $delta );
-
-		// Persist results for plugin list badges.
-		$results = [];
-		foreach ( $plugins as $slug ) {
-			$results[ $slug ] = [ 'issues' => isset( $groups[ $slug ] ) ? count( $groups[ $slug ] ) : 0 ];
-		}
-		update_option(
-			self::OPT_LAST_SCAN,
-			[
-				'runtime' => $runtime,
-				'target'  => $selected_target,
-				'results' => $results,
-				'created' => time(),
-			],
-			false
-		);
-		self::record_completed_scan();
-
-		$html .= '<hr />';
-		$html .= '<h2>Results: Baseline' . self::h( $runtime ) . ' → Target ' . self::h( $selected_target ) . '</h2>';
-
-		if ( empty( $groups ) ) {
-			$html .= '<div class="notice notice-success"><p>All selected plugins show no new issues for PHP ' . self::h( $selected_target ) . ' compared to ' . self::h( $runtime ) . '. Compatible.</p></div>';
-			return $html;
-		}
-
-		// Incompatible plugins with details.
-		foreach ( $groups as $slug => $msgs ) {
-			$count = count( $msgs );
-			$html .= '<h3 id="plugin-' . self::h( $slug ) . '">' . self::h( $slug ) . '</h3>';
-			$html .= '<p class="brightleaf-digital-php-checker-summary--bad">Not compatible with PHP ' . self::h( $selected_target ) . ' (new issues: ' . (int) $count . '). Consider contacting the developer or finding a replacement.</p>';
-			$html .= '<table class="widefat fixed striped"><thead><tr><th>File</th><th>Line</th><th>Col</th><th>Type</th><th>Message</th><th>Source</th></tr></thead><tbody>';
-			foreach ( $msgs as $m ) {
-				$file  = isset( $m['path'] ) ? (string) $m['path'] : '';
-				$line  = isset( $m['line'] ) ? (int) $m['line'] : 0;
-				$col   = isset( $m['column'] ) ? (int) $m['column'] : 0;
-				$type  = isset( $m['type'] ) ? (string) $m['type'] : '';
-				$msg   = isset( $m['message'] ) ? (string) $m['message'] : '';
-				$src   = isset( $m['source'] ) ? (string) $m['source'] : '';
-				$html .= '<tr class="' . self::h( $type ) . '"><td>' . self::h( preg_replace( '#^.*/wp-content/plugins/#', '', $file ) ) . '</td><td>' . $line . '</td><td>' . $col . '</td><td><strong>' . self::h( $type ) . '</strong></td><td>' . self::h( $msg ) . '</td><td><code>' . self::h( $src ) . '</code></td></tr>';
-			}
-			$html .= '</tbody></table>';
-		}
-
-		// Compatible plugins list.
-		$incompatible = array_keys( $groups );
-		$compatible   = array_values( array_diff( $plugins, $incompatible ) );
-		if ( ! empty( $compatible ) ) {
-			$html .= '<h2>Compatible plugins</h2><ul class="ul-disc">';
-			foreach ( $compatible as $slug ) {
-				$html .= '<li><strong>' . self::h( $slug ) . '</strong>: <span class="brightleaf-digital-php-checker-summary--ok">Compatible with PHP ' . self::h( $selected_target ) . ' (no new issues)</span></li>';
-			}
-			$html .= '</ul>';
-		}
-
-		return $html;
-	}
-
-	/**
-	 * AJAX handler for running scans without page reload.
-	 */
-	public static function ajax_scan(): void {
-		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_send_json_error( [ 'message' => 'Insufficient permissions.' ] );
-		}
-		check_ajax_referer( 'brightleaf_digital_php_checker', 'brightleaf_digital_php_checker_nonce' );
-
-		$runtime     = self::get_runtime_major_minor();
-		$all_plugins = self::list_plugins();
-
-		$parsed = self::parse_request( $_POST ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verified via check_ajax_referer.
-		[
-			'target'           => $selected_target,
-			'include_warnings' => $include_warnings,
-			'scan_all'         => $scan_all,
-			'plugins'          => $sel_plugins,
-			'extra_excludes'   => $extra_excludes,
-		]       = $parsed;
-
-		if ( version_compare( $selected_target, $runtime, '<=' ) ) {
-			wp_send_json_error( [ 'message' => 'Target PHP must be greater than runtime PHP ' . self::h( $runtime ) . '.' ] );
-		}
-
-		$plugins = $scan_all ? $all_plugins : $sel_plugins;
-		if ( empty( $plugins ) ) {
-			wp_send_json_error( [ 'message' => 'No plugins selected. Please choose plugins or enable "Scan all plugins".' ] );
-		}
-
-		$html = self::generate_results_html( $runtime, $selected_target, $include_warnings, $plugins, $extra_excludes );
-		wp_send_json_success( [ 'html' => $html ] );
-	}
-
 	/**
 	 * Generate a UUID-like job ID.
 	 *
@@ -995,11 +943,28 @@ class BrightLeaf_Digital_Php_Checker_Plugin {
 		}
 		check_ajax_referer( 'brightleaf_digital_php_checker', 'brightleaf_digital_php_checker_nonce' );
 
+		$created = self::create_job( self::parse_request( $_POST ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verified via check_ajax_referer.
+		if ( isset( $created['error'] ) ) {
+			wp_send_json_error( [ 'message' => self::h( $created['error'] ) ] );
+		}
+
+		// No cron scheduling. Progress will be driven by AJAX polling ticks.
+		wp_send_json_success( [ 'job_id' => (string) $created['job']['id'] ] );
+	}
+
+	/**
+	 * Validate a parsed scan request and store a new scan job for it.
+	 *
+	 * Shared by the AJAX scan and the no-JavaScript form post, so both scan the same selection.
+	 *
+	 * @param array $parsed Output of parse_request().
+	 * @return array{job?:array,error?:string} The stored job, or an error message (plain text).
+	 */
+	private static function create_job( array $parsed ): array {
 		$runtime     = self::get_runtime_major_minor();
 		$all_plugins = self::list_plugins();
 		$all_themes  = function_exists( 'wp_get_themes' ) ? wp_get_themes() : [];
 
-		$parsed = self::parse_request( $_POST ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verified via check_ajax_referer.
 		[
 			'target'             => $selected_target,
 			'include_warnings'   => $include_warnings,
@@ -1009,10 +974,10 @@ class BrightLeaf_Digital_Php_Checker_Plugin {
 			'themes'             => $sel_themes,
 			'scan_parent_child'  => $scan_parent_child,
 			'extra_excludes'     => $extra_excludes,
-		]       = $parsed;
+		] = $parsed;
 
 		if ( version_compare( $selected_target, $runtime, '<=' ) ) {
-			wp_send_json_error( [ 'message' => 'Target PHP must be greater than runtime PHP ' . self::h( $runtime ) . '.' ] );
+			return [ 'error' => 'Target PHP must be greater than runtime PHP ' . $runtime . '.' ];
 		}
 
 		$plugins = $scan_all ? $all_plugins : $sel_plugins;
@@ -1028,7 +993,7 @@ class BrightLeaf_Digital_Php_Checker_Plugin {
 
 		$targets = self::build_targets( $plugins, $themes_selected, $scan_parent_child, $all_themes );
 		if ( empty( $targets ) ) {
-			wp_send_json_error( [ 'message' => 'No plugins or themes selected.' ] );
+			return [ 'error' => 'No plugins or themes selected.' ];
 		}
 
 		$job_id = self::new_job_id();
@@ -1053,8 +1018,7 @@ class BrightLeaf_Digital_Php_Checker_Plugin {
 		];
 		self::save_job( $job );
 
-		// No cron scheduling. Progress will be driven by AJAX polling ticks.
-		wp_send_json_success( [ 'job_id' => $job_id ] );
+		return [ 'job' => $job ];
 	}
 
 	/**
@@ -1257,6 +1221,10 @@ class BrightLeaf_Digital_Php_Checker_Plugin {
 		if ( empty( $job ) ) {
 			return [];
 		}
+		// A finished job stays finished: reloading a no-JavaScript step page must not count or save it again.
+		if ( in_array( $job['status'] ?? '', [ 'done', 'cancelled' ], true ) ) {
+			return $job;
+		}
 		if ( ! empty( $job['cancel_requested'] ) ) {
 			$job['status']  = 'cancelled';
 			$job['message'] = 'Cancelled.';
@@ -1376,6 +1344,20 @@ class BrightLeaf_Digital_Php_Checker_Plugin {
 				],
 				false
 				);
+			// Keep the full report so it can be shown again after the job expires.
+			update_option(
+				self::OPT_SAVED_REPORT,
+				[
+					'runtime'          => (string) $job['runtime'],
+					'php_version'      => PHP_VERSION,
+					'target'           => (string) $job['target'],
+					'include_warnings' => ! empty( $job['include_warnings'] ),
+					'targets'          => $targets,
+					'per_target'       => $per_target,
+					'created'          => time(),
+				],
+				false
+			);
 			self::save_job( $job );
 		}
 		return $job;
@@ -1397,6 +1379,7 @@ class BrightLeaf_Digital_Php_Checker_Plugin {
 		$groups_themes  = [];
 		$failed         = [];
 		$not_scanned    = [];
+		$compatible     = [];
 		foreach ( $targets as $t ) {
 			$key = (string) $t['key'];
 			// A stopped scan never reached this item, so it has no result at all.
@@ -1416,6 +1399,8 @@ class BrightLeaf_Digital_Php_Checker_Plugin {
 				} else {
 					$groups_themes[ $t['slug'] ] = $entry['messages'];
 				}
+			} elseif ( 0 === $cnt ) {
+				$compatible[] = (string) $t['label'];
 			}
 		}
 		if ( ! empty( $failed ) ) {
@@ -1438,7 +1423,7 @@ class BrightLeaf_Digital_Php_Checker_Plugin {
 				return $html;
 			}
 			$html .= '<div class="notice notice-success"><p>All selected items show no new issues for PHP ' . self::h( $selected_target ) . ' compared to ' . self::h( $runtime ) . '. Compatible.</p></div>';
-			return $html;
+			return $html . self::compatible_list_html( $selected_target, $compatible );
 		}
 		if ( ! empty( $groups_plugins ) ) {
 			$html .= '<h2>Plugins</h2>';
@@ -1477,6 +1462,83 @@ class BrightLeaf_Digital_Php_Checker_Plugin {
 				}
 				$html .= '</tbody></table>';
 			}
+		}
+		return $html . self::compatible_list_html( $selected_target, $compatible );
+	}
+
+	/**
+	 * Build the list of scanned items that showed no new issues.
+	 *
+	 * @param string            $selected_target Target PHP.
+	 * @param array<int,string> $labels          Item labels (e.g. "Plugin: akismet").
+	 * @return string HTML, empty when there are none.
+	 */
+	private static function compatible_list_html( string $selected_target, array $labels ): string {
+		if ( empty( $labels ) ) {
+			return '';
+		}
+		$html = '<h2>Compatible</h2><ul class="ul-disc">';
+		foreach ( $labels as $label ) {
+			$html .= '<li><strong>' . self::h( $label ) . '</strong>: <span class="brightleaf-digital-php-checker-summary--ok">Compatible with PHP ' . self::h( $selected_target ) . ' (no new issues)</span></li>';
+		}
+		return $html . '</ul>';
+	}
+
+	/**
+	 * Build the saved report of the last completed scan, with its details and a Clear button.
+	 *
+	 * @return string HTML, empty when no report is saved.
+	 */
+	private static function saved_report_html(): string {
+		$report = get_option( self::OPT_SAVED_REPORT );
+		if ( ! is_array( $report ) || empty( $report['targets'] ) || ! is_array( $report['targets'] ) ) {
+			return '';
+		}
+		$runtime    = (string) ( $report['runtime'] ?? '' );
+		$target     = (string) ( $report['target'] ?? '' );
+		$per_target = isset( $report['per_target'] ) && is_array( $report['per_target'] ) ? $report['per_target'] : [];
+		$created    = (int) ( $report['created'] ?? 0 );
+		$date       = $created > 0 ? wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $created ) : '';
+
+		$html  = '<div class="brightleaf-digital-php-checker-saved-report">';
+		$html .= '<h2>Saved report</h2>';
+		$html .= '<p class="brightleaf-digital-php-checker-meta">Last completed scan' . ( $date ? ', ' . self::h( (string) $date ) : '' ) . '. Target PHP <code>' . self::h( $target ) . '</code>, scanned on PHP <code>' . self::h( (string) ( $report['php_version'] ?? $runtime ) ) . '</code>, warnings ' . ( empty( $report['include_warnings'] ) ? 'not included' : 'included' ) . '. Plugins and themes may have changed since then; run a new scan for current results.</p>';
+		if ( '' !== $target && version_compare( self::get_runtime_major_minor(), $target, '>=' ) ) {
+			$html .= '<div class="notice notice-warning inline"><p>This site now runs PHP ' . self::h( self::get_runtime_major_minor() ) . ', so this comparison no longer applies.</p></div>';
+		}
+		$html .= '<form method="post" action="' . esc_url( self::page_url() ) . '">';
+		$html .= wp_nonce_field( 'brightleaf_digital_php_checker', 'brightleaf_digital_php_checker_nonce', true, false );
+		$html .= '<button type="submit" class="button" name="brightleaf_digital_php_checker_clear_report" value="1">Clear saved report</button>';
+		$html .= '</form>';
+		$html .= self::build_final_html_from_targets( $runtime, $target, $report['targets'], $per_target );
+		return $html . '</div>';
+	}
+
+	/**
+	 * Build the status of a scan running without JavaScript, refreshing the page until it finishes.
+	 *
+	 * @param array $job Job data.
+	 * @return string HTML.
+	 */
+	private static function page_job_html( array $job ): string {
+		$status = (string) ( $job['status'] ?? 'unknown' );
+		if ( 'done' === $status || 'cancelled' === $status ) {
+			return (string) ( $job['final_html'] ?? '' );
+		}
+		if ( 'error' === $status ) {
+			return '<div class="notice notice-error"><p>' . self::h( '' !== (string) ( $job['message'] ?? '' ) ? (string) $job['message'] : 'Scan failed.' ) . '</p></div>';
+		}
+		$job_id   = (string) ( $job['id'] ?? '' );
+		$next_url = self::job_step_url( $job_id );
+		$html     = '<meta http-equiv="refresh" content="1;url=' . esc_url( $next_url ) . '">';
+		$html    .= '<div class="notice notice-info"><p>Scan status: ' . self::h( $status ) . ' (' . (int) ( $job['progress'] ?? 0 ) . '%). ' . self::h( (string) ( $job['message'] ?? '' ) ) . '</p>';
+		$html    .= '<p>This page reloads after each item. If it stops, <a href="' . esc_url( $next_url ) . '">continue the scan</a>.</p></div>';
+		if ( 'cancelling' !== $status ) {
+			$html .= '<form method="post" action="' . esc_url( self::page_url() ) . '">';
+			$html .= wp_nonce_field( 'brightleaf_digital_php_checker', 'brightleaf_digital_php_checker_nonce', true, false );
+			$html .= '<input type="hidden" name="job_id" value="' . esc_attr( $job_id ) . '">';
+			$html .= '<button type="submit" class="button" name="brightleaf_digital_php_checker_stop" value="1">Stop</button>';
+			$html .= '</form>';
 		}
 		return $html;
 	}
