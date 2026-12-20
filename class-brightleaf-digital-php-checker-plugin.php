@@ -9,6 +9,7 @@
  * Requires PHP: 7.4
  */
 
+use GravityOps\Core\SuiteCore\BootGuard;
 use GravityOps\Core\SuiteCore\SuiteCore;
 use PHP_CodeSniffer\Config;
 use PHP_CodeSniffer\Runner;
@@ -19,9 +20,20 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-if ( file_exists( __DIR__ . '/vendor/autoload.php' ) ) {
-	require_once __DIR__ . '/vendor/autoload.php';
+if ( ! file_exists( __DIR__ . '/vendor/autoload.php' ) ) {
+	// Nothing below works without the autoloader, the GravityOps core included, so stop here and say why.
+	error_log( 'BrightLeaf Digital PHP Compatibility Scanner did not start: vendor/autoload.php is missing. Reinstall the plugin.' ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- A plugin that cannot load must not fail silently.
+	add_action(
+		is_network_admin() ? 'network_admin_notices' : 'admin_notices',
+		static function () {
+			if ( current_user_can( 'activate_plugins' ) ) {
+				echo '<div class="notice notice-error"><p><strong>BrightLeaf Digital PHP Compatibility Scanner</strong> could not start: its vendor/autoload.php file is missing. Reinstall the plugin.</p></div>';
+			}
+		}
+	);
+	return;
 }
+require_once __DIR__ . '/vendor/autoload.php';
 
 if ( file_exists( __DIR__ . '/vendor/GOPCS/autoload.php' ) ) {
 	require_once __DIR__ . '/vendor/GOPCS/autoload.php';
@@ -1592,4 +1604,13 @@ class BrightLeaf_Digital_Php_Checker_Plugin {
 	}
 }
 
-BrightLeaf_Digital_Php_Checker_Plugin::init();
+// Run through BootGuard, a failure here costs this plugin only, never the whole site.
+$bdpcs_bootstrap = static function () {
+	BrightLeaf_Digital_Php_Checker_Plugin::init();
+};
+if ( class_exists( BootGuard::class ) ) {
+	BootGuard::run( 'BrightLeaf Digital PHP Compatibility Scanner', $bdpcs_bootstrap );
+} else {
+	$bdpcs_bootstrap();
+}
+unset( $bdpcs_bootstrap );

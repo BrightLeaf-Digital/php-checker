@@ -15,10 +15,6 @@ jobs:
     with:
       product_id: 'gopcs'
       version: ${{ github.event.inputs.version }}
-      zip_files: 'assets vendor class-brightleaf-digital-php-checker-plugin.php uninstall.php readme.txt'
-      # docs/ is for the docs site only: the release workflow syncs it from the checkout, and
-      # the plugin has no in-admin Docs tab that would read it from the zip.
-      verify_zip_exclude: 'docs/*'
     secrets:
       BLD_API_KEY: ${{ secrets.BLD_API_KEY }}
       WP_SVN_USERNAME: ${{ secrets.SVN_USERNAME }}
