@@ -543,7 +543,7 @@ class BrightLeaf_Digital_Php_Checker_Plugin {
 			}
 			// Use PHPCS Runner with injected CLI args via $argv to avoid shell.
 			$argv_backup     = $GLOBALS['argv'] ?? null;
-			$_argv_backup    = isset( $_SERVER['argv'] ) ? sanitize_text_field( wp_unslash( $_SERVER['argv'] ) ) : null;
+			$_argv_backup    = $_SERVER['argv'] ?? null; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- Put back unchanged after the run, never used.
 			$argv            = array_merge( [ 'phpcs' ], $args );
 			$GLOBALS['argv'] = $argv; // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound
 			$_SERVER['argv'] = $argv;
@@ -564,16 +564,18 @@ class BrightLeaf_Digital_Php_Checker_Plugin {
 				rewind( $status_buffer );
 				$status_text = trim( (string) stream_get_contents( $status_buffer ) );
 				fclose( $status_buffer ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- In-memory stream, not a file on disk.
+				// Restore argv globals, also when PHPCS throws.
+				if ( null !== $argv_backup ) {
+					$GLOBALS['argv'] = $argv_backup; // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound
+				} else {
+					unset( $GLOBALS['argv'] );
+				}
+				if ( null !== $_argv_backup ) {
+					$_SERVER['argv'] = $_argv_backup;
+				} else {
+					unset( $_SERVER['argv'] );
+				}
 			}
-			// Restore argv globals.
-			if ( null !== $argv_backup ) {
-				$GLOBALS['argv'] = $argv_backup; // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound
-			} else {
-				unset( $GLOBALS['argv'] ); }
-			if ( null !== $_argv_backup ) {
-				$_SERVER['argv'] = $_argv_backup;
-			} else {
-				unset( $_SERVER['argv'] ); }
 			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Reading local temp file, not remote URL
 			$json = is_readable( $report_file ) ? (string) file_get_contents( $report_file ) : '';
 			$code = 0;
