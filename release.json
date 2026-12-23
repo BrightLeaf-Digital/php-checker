@@ -1,5 +1,5 @@
 {
   "note": "docs/ is for the docs site only: the release workflow syncs it from the checkout, and the plugin has no in-admin Docs tab that would read it from the zip.",
   "ship": ["assets", "vendor", "class-brightleaf-digital-php-checker-plugin.php", "uninstall.php", "readme.txt"],
-  "dev": [".github", ".gitignore", ".wordpress-org", "composer.json", "docs", "pcp.json", "release.json", "tools"]
+  "dev": [".github", ".gitignore", ".wordpress-org", "composer.json", "docs", "pcp.json", "phpunit-integration.xml", "phpunit.xml", "release.json", "tests", "tools"]
 }

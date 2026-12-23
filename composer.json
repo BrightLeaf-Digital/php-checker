@@ -22,9 +22,19 @@
     "phpcompatibility/phpcompatibility-paragonie": "2.0.0-alpha3"
   },
   "require-dev": {
-    "gravityops/core": "dev-main as 2.3.0"
+    "gravityops/core": "dev-main as 2.3.0",
+    "phpunit/phpunit": "^9.6",
+    "wp-phpunit/wp-phpunit": "^7.2",
+    "yoast/phpunit-polyfills": "^3.0"
   },
   "scripts": {
+    "test": [
+      "@test:php",
+      "@test:js"
+    ],
+    "test:php": "@php vendor/phpunit/phpunit/phpunit",
+    "test:js": "node --test \"tests/js/*Test.js\"",
+    "test:integration": "tests/integration/run.sh",
     "cleanup-vendor": [
       "@php tools/cleanup-vendor.php"
     ],
