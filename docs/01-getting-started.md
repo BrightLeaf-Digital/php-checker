@@ -13,7 +13,7 @@ The scanner only reads code. It never changes your files, and it does not run th
 ## Requirements
 
 - PHP 7.4 or newer.
-- A WordPress administrator account. The scanner page is only available to users who can manage site options.
+- A WordPress administrator account. The scanner page is only available to users who can manage site options. On a multisite network it is only available to network administrators (super admins), because a scan covers the whole network's plugins and themes.
 
 ------------------------------------------------------------------------
 

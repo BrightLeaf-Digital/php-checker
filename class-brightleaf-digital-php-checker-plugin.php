@@ -158,6 +158,17 @@ class BrightLeaf_Digital_Php_Checker_Plugin {
 	}
 
 	/**
+	 * Capability needed to use the scanner.
+	 *
+	 * A scan covers every installed plugin and theme, so on a network it is a network administrator's tool.
+	 *
+	 * @return string Capability name.
+	 */
+	private static function required_capability(): string {
+		return is_multisite() ? 'manage_network_plugins' : 'manage_options';
+	}
+
+	/**
 	 * Ask for a wp.org review once enough scans have completed or 14 days have passed.
 	 *
 	 * @return void
@@ -171,7 +182,7 @@ class BrightLeaf_Digital_Php_Checker_Plugin {
 			self::REVIEW_PREFIX,
 			'PHP Compatibility Scanner',
 			self::REVIEW_URL,
-			'manage_options'
+			self::required_capability()
 		);
 		$review_prompter->init();
 		$review_prompter->maybe_show_review_request( (int) get_option( self::OPT_SCAN_COUNT, 0 ), self::REVIEW_THRESHOLD );
@@ -192,13 +203,13 @@ class BrightLeaf_Digital_Php_Checker_Plugin {
      * Checks user capability before registering the page.
      */
  	public static function register_tools_page(): void {
-		if ( ! current_user_can( 'manage_options' ) ) {
+		if ( ! current_user_can( self::required_capability() ) ) {
 			return;
 		}
 		$hook = add_management_page(
 			'PHP Compatibility Scanner',
 			'PHP Compatibility Scanner',
-			'manage_options',
+			self::required_capability(),
 			self::PAGE_SLUG,
 			[ __CLASS__, 'render_page' ]
 		);
@@ -217,7 +228,7 @@ class BrightLeaf_Digital_Php_Checker_Plugin {
 	 * @return void
 	 */
 	public static function handle_page_load(): void {
-		if ( ! current_user_can( 'manage_options' ) ) {
+		if ( ! current_user_can( self::required_capability() ) ) {
 			return;
 		}
 		// phpcs:disable WordPress.Security.NonceVerification -- Each branch verifies its own nonce before acting.
@@ -774,7 +785,7 @@ class BrightLeaf_Digital_Php_Checker_Plugin {
      * Render the Tools page with AJAX-enabled form for running scans.
      */
 	public static function render_page(): void {
-		if ( ! current_user_can( 'manage_options' ) ) {
+		if ( ! current_user_can( self::required_capability() ) ) {
 			wp_die( 'Insufficient permissions.' ); }
 		$runtime     = self::get_runtime_major_minor();
 		$targets     = self::get_available_targets();
@@ -952,7 +963,7 @@ class BrightLeaf_Digital_Php_Checker_Plugin {
 	 * @return void
 	 */
 	public static function ajax_scan_start(): void {
-		if ( ! current_user_can( 'manage_options' ) ) {
+		if ( ! current_user_can( self::required_capability() ) ) {
 			wp_send_json_error( [ 'message' => 'Insufficient permissions.' ] );
 		}
 		check_ajax_referer( 'brightleaf_digital_php_checker', 'brightleaf_digital_php_checker_nonce' );
@@ -1041,7 +1052,7 @@ class BrightLeaf_Digital_Php_Checker_Plugin {
 	 * @return void
 	 */
 	public static function ajax_scan_status(): void {
-		if ( ! current_user_can( 'manage_options' ) ) {
+		if ( ! current_user_can( self::required_capability() ) ) {
 			wp_send_json_error( [ 'message' => 'Insufficient permissions.' ] );
 		}
 		check_ajax_referer( 'brightleaf_digital_php_checker', 'brightleaf_digital_php_checker_nonce' );
@@ -1561,7 +1572,7 @@ class BrightLeaf_Digital_Php_Checker_Plugin {
 	 * AJAX: Cancel a running scan.
 	 */
 	public static function ajax_scan_cancel(): void {
-		if ( ! current_user_can( 'manage_options' ) ) {
+		if ( ! current_user_can( self::required_capability() ) ) {
 			wp_send_json_error( [ 'message' => 'Insufficient permissions.' ] );
 		}
 		check_ajax_referer( 'brightleaf_digital_php_checker', 'brightleaf_digital_php_checker_nonce' );
@@ -1584,7 +1595,7 @@ class BrightLeaf_Digital_Php_Checker_Plugin {
 	 * AJAX: Toggle pause/resume.
 	 */
 	public static function ajax_scan_toggle_pause(): void {
-		if ( ! current_user_can( 'manage_options' ) ) {
+		if ( ! current_user_can( self::required_capability() ) ) {
 			wp_send_json_error( [ 'message' => 'Insufficient permissions.' ] );
 		}
 		check_ajax_referer( 'brightleaf_digital_php_checker', 'brightleaf_digital_php_checker_nonce' );

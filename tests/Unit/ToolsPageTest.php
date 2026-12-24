@@ -33,6 +33,18 @@ final class ToolsPageTest extends ScannerTestCase {
 		$this->assertInstanceOf( GOPCS_Test_Died::class, $this->ended_by( [ $this, 'page' ] ) );
 	}
 
+	public function test_on_a_network_only_network_administrators_get_the_page(): void {
+		$GLOBALS['gopcs_test']['multisite'] = true;
+		Scanner::register_tools_page();
+		$this->assertSame( [], $GLOBALS['gopcs_test']['pages'] );
+		$this->assertInstanceOf( GOPCS_Test_Died::class, $this->ended_by( [ $this, 'page' ] ) );
+
+		$GLOBALS['gopcs_test']['caps'] = [ 'manage_options', 'manage_network_plugins' ];
+		Scanner::register_tools_page();
+		$this->assertSame( [ Scanner::PAGE_SLUG => 'manage_network_plugins' ], $GLOBALS['gopcs_test']['pages'] );
+		$this->assertStringContainsString( 'Run scan', $this->page() );
+	}
+
 	/**
 	 * @dataProvider posts
 	 */

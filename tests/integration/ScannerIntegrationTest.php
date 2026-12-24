@@ -40,8 +40,18 @@ class ScannerIntegrationTest extends WP_Ajax_UnitTestCase {
 		}
 	}
 
-	public function test_requests_without_a_valid_nonce_die() {
+	/**
+	 * Logs in an administrator, on a network a network administrator.
+	 */
+	private function log_in_administrator() {
 		$this->_setRole( 'administrator' );
+		if ( is_multisite() ) {
+			grant_super_admin( get_current_user_id() );
+		}
+	}
+
+	public function test_requests_without_a_valid_nonce_die() {
+		$this->log_in_administrator();
 		foreach ( self::ACTIONS as $action ) {
 			foreach ( [ '', 'wrong', wp_create_nonce( 'other' ) ] as $nonce ) {
 				try {
@@ -55,18 +65,23 @@ class ScannerIntegrationTest extends WP_Ajax_UnitTestCase {
 		$this->assertSame( [], $this->rows( 'job' ) );
 	}
 
-	public function test_an_editor_is_refused_even_with_a_valid_nonce() {
-		$this->_setRole( 'editor' );
-		foreach ( self::ACTIONS as $action ) {
-			$response = $this->request( $action, [ 'job_id' => 'x' ] );
-			$this->assertFalse( $response['success'], $action );
-			$this->assertSame( 'Insufficient permissions.', $response['data']['message'], $action );
+	/**
+	 * On a network every action needs a network administrator.
+	 */
+	public function test_others_are_refused_even_with_a_valid_nonce() {
+		foreach ( is_multisite() ? [ 'editor', 'administrator' ] : [ 'editor' ] as $role ) {
+			$this->_setRole( $role );
+			foreach ( self::ACTIONS as $action ) {
+				$response = $this->request( $action, [ 'job_id' => 'x' ] );
+				$this->assertFalse( $response['success'], "$role $action" );
+				$this->assertSame( 'Insufficient permissions.', $response['data']['message'], "$role $action" );
+			}
 		}
 		$this->assertSame( [], $this->rows( 'job' ) );
 	}
 
 	public function test_a_scan_runs_from_start_to_report() {
-		$this->_setRole( 'administrator' );
+		$this->log_in_administrator();
 		$start = $this->request( 'scan_start' );
 		$this->assertTrue( $start['success'], wp_json_encode( $start ) );
 		$id  = $start['data']['job_id'];

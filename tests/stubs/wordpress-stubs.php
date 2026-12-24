@@ -137,6 +137,10 @@ function current_user_can( $capability ) {
 	return in_array( $capability, $GLOBALS['gopcs_test']['caps'], true );
 }
 
+function is_multisite() {
+	return $GLOBALS['gopcs_test']['multisite'] ?? false;
+}
+
 function is_network_admin() {
 	return false;
 }

@@ -93,6 +93,19 @@ final class AjaxTest extends ScannerTestCase {
 	/**
 	 * @dataProvider actions
 	 */
+	public function test_on_a_network_every_action_needs_a_network_administrator( string $action ): void {
+		$GLOBALS['gopcs_test']['multisite'] = true;
+		$this->sign();
+		$response = $this->assert_refused( $action, GOPCS_Test_Json_Response::class );
+		$this->assertSame( 'Insufficient permissions.', $response->data['message'] );
+
+		$GLOBALS['gopcs_test']['caps'][] = 'manage_network_plugins';
+		$this->assertTrue( $this->send( $action )->success );
+	}
+
+	/**
+	 * @dataProvider actions
+	 */
 	public function test_an_administrator_with_a_nonce_is_let_in( string $action ): void {
 		$this->sign();
 		$this->assertTrue( $this->send( $action )->success );
