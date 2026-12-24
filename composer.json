@@ -15,14 +15,14 @@
     }
   },
   "require": {
-    "gravityops/core": "2.3.0",
+    "gravityops/core": "2.6.1",
     "squizlabs/php_codesniffer": "^4.0.4",
     "phpcompatibility/php-compatibility": "10.0.0-alpha3",
     "phpcompatibility/phpcompatibility-wp": "3.0.0-alpha3",
     "phpcompatibility/phpcompatibility-paragonie": "2.0.0-alpha3"
   },
   "require-dev": {
-    "gravityops/core": "dev-main as 2.3.0",
+    "gravityops/core": "dev-main as 2.6.1",
     "phpunit/phpunit": "^9.6",
     "wp-phpunit/wp-phpunit": "^7.2",
     "yoast/phpunit-polyfills": "^3.0"
