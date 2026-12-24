@@ -3,7 +3,7 @@ Contributors: eitanatbrightleaf
 Tags: php, compatibility, plugins, themes, scan
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.3.0
+Stable tag: 1.3.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -103,6 +103,12 @@ BrightLeaf Digital: [Privacy Policy](https://brightleafdigital.io/privacy/). Tru
 
 == Changelog ==
 
+= 1.3.1 | Dec 24, 2026 =
+- Security improvements. We recommend that all sites update.
+- On a multisite network, the scanner is now available to network administrators only.
+- If the plugin cannot start, administrators see a notice and the rest of the site keeps working.
+- Updated the GravityOps shared library to 2.6.1: links between GravityOps screens open in the same browser tab.
+
 = 1.3.0 | Dec 13, 2026 =
 - The full report of your last completed scan is now saved and shown again when you return to the scanner page, with the scan date, target and PHP version. A Clear saved report button removes it, and uninstalling removes it too.
 - Scanning without JavaScript now covers themes as well as plugins and checks one item per page reload, so large scans no longer have to finish in a single request. A Stop button ends the scan early.
@@ -124,11 +130,3 @@ BrightLeaf Digital: [Privacy Policy](https://brightleafdigital.io/privacy/). Tru
 - Added a one-time request to rate the plugin on WordPress.org, shown after two completed scans or two weeks, whichever comes first. You can dismiss it or ask to be reminded later; uninstalling removes its saved settings.
 - Added an FAQ on what to do with scan results, and a note about BrightLeaf Digital.
 - Updated the GravityOps shared library.
-
-= 1.1.1 | Nov 11, 2026 =
-- Fixed a stopped scan sometimes reporting every plugin as compatible. Items the scan never reached are now listed as not scanned.
-- Fixed slow plugins being scanned twice at the same time, which could garble the progress of large scans.
-- A plugin that keeps timing out no longer stalls the scan: after three tries it is listed as could not be scanned and the scan moves on.
-- The scan screen now says when it cannot reach your server instead of retrying silently.
-- Pausing or stopping while a large plugin is being scanned is no longer lost.
-- Uninstalling the plugin now removes its stored scan data.
