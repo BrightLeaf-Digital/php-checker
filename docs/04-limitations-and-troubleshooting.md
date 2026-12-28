@@ -75,3 +75,9 @@ A scan's progress is kept for up to six hours. If you see this message, run a ne
 ### "The bundled PHP_CodeSniffer is missing. Reinstall the plugin."
 
 Part of the plugin's files is missing, usually from an incomplete upload. Delete the plugin and install it again.
+
+## Related
+
+- [Reading the Results](03-reading-the-results.md)
+- [Frequently Asked Questions](06-frequently-asked-questions.md)
+- [Get support](https://brightleafdigital.io/docs/go/gravityops/get-support)

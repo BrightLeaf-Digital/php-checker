@@ -63,3 +63,9 @@ If JavaScript is turned off in your browser, the scan still checks one item at a
 
 - Scanning every plugin and theme on a large site can take a while. If you only care about a few items, select just those.
 - Each item is checked in a single request to your server, so a very large plugin can take a long time on its own. If the progress count stays on the same number for a long time, try scanning that plugin by itself, or check your server's error log for a timeout.
+
+## Related
+
+- [Reading the Results](03-reading-the-results.md)
+- [Limitations and Troubleshooting](04-limitations-and-troubleshooting.md)
+- [Frequently Asked Questions](06-frequently-asked-questions.md)

@@ -38,3 +38,9 @@
 
 **Q13: Where can I get help?**
 **A13:** Visit the [GravityOps Help community](https://brightleafdigital.io/community/gravityops-help/) for how-to questions and examples. If you opened a support thread on WordPress.org, continue that conversation there.
+
+## Related
+
+- [Running a Scan](02-running-a-scan.md)
+- [Reading the Results](03-reading-the-results.md)
+- [Privacy and External Services](05-privacy-and-external-services.md)

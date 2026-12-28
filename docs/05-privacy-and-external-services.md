@@ -16,3 +16,9 @@ The plugin includes the shared GravityOps library from BrightLeaf Digital, which
 - **Support access.** Only if you grant BrightLeaf Digital support access, TrustedLogin creates a temporary login and notifies BrightLeaf Digital through TrustedLogin and brightleafdigital.io.
 
 BrightLeaf Digital: [Privacy Policy](https://brightleafdigital.io/privacy/). TrustedLogin: [Authorized User Terms](https://www.trustedlogin.com/authorized-user-terms/), [Privacy Policy](https://www.trustedlogin.com/privacy-policy/).
+
+## Related
+
+- [Frequently Asked Questions](06-frequently-asked-questions.md)
+- [Limitations and Troubleshooting](04-limitations-and-troubleshooting.md)
+- [Give us temporary access to your site](https://brightleafdigital.io/docs/go/gravityops/give-support-access)

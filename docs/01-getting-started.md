@@ -38,3 +38,9 @@ The **Target PHP** list only offers versions newer than your baseline. If your s
 Every scan answers one question: *"What new problems would these plugins and themes have if my site moved from my baseline to this target?"*
 
 Next: [Running a Scan](02-running-a-scan.md).
+
+## Related
+
+- [Running a Scan](02-running-a-scan.md)
+- [Reading the Results](03-reading-the-results.md)
+- [Limitations and Troubleshooting](04-limitations-and-troubleshooting.md)

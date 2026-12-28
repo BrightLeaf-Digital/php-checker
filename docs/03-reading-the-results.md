@@ -65,3 +65,9 @@ The full report from the most recent **completed** scan is saved. When you come 
 - The saved report is not removed automatically. Click **Clear saved report** to remove it. Uninstalling the plugin removes it too.
 - Plugins and themes may have been updated since the scan, so run a new scan when you need current results.
 - If your site now runs the target PHP version or newer, the saved report shows a note that the comparison no longer applies.
+
+## Related
+
+- [Running a Scan](02-running-a-scan.md)
+- [Limitations and Troubleshooting](04-limitations-and-troubleshooting.md)
+- [Requirements by plugin](https://brightleafdigital.io/docs/go/gravityops/requirements)
