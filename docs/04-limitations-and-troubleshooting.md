@@ -27,6 +27,13 @@ The scanner can also miss problems, for example:
 - Every file in a plugin or theme folder is checked, including bundled libraries and inactive plugins.
 - Must-use plugins (MU-plugins) are not scanned.
 
+### Compatibility
+
+- The scanner needs PHP 7.4 or newer.
+- On a multisite network, only network administrators can use it, because a scan covers every plugin and theme of the network.
+- Plugin Check and the scanner cannot run together. See [Troubleshooting](#another-plugin-has-already-loaded-php_codesniffer-for-example-plugin-check).
+- The scanner works only in the admin. Page caches and page builders do not affect it.
+
 **Always test your site on a staging copy running the new PHP version before upgrading your live site.**
 
 ------------------------------------------------------------------------
