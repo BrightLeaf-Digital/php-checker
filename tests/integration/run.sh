@@ -67,6 +67,8 @@ if [ -z "${GOPCS_TEST_DB_HOST:-}" ]; then
 fi
 
 # A run that hangs or keeps growing is stopped, instead of taking the machine down with it.
+# WordPress lifts PHP's own memory limit while it loads, so the process gets one as well: 4 GB.
+ulimit -v 4000000
 php=(timeout --verbose --foreground --kill-after=10 600 php -d memory_limit=1G)
 cd "$plugin_dir"
 export WP_PHPUNIT__TESTS_CONFIG="$plugin_dir/tests/integration/wp-tests-config.php"
