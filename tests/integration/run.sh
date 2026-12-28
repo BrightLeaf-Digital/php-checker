@@ -45,7 +45,7 @@ ln -s "$plugin_dir" "$GOPCS_TEST_CONTENT_DIR/plugins/scanner"
 if [ -z "${GOPCS_TEST_DB_HOST:-}" ]; then
   # No password: the port is published on loopback only and the container lives for one run.
   container="gopcs-integration-$$"
-  docker run -d --rm --name "$container" -p 127.0.0.1::3306 --tmpfs /var/lib/mysql \
+  docker run -d --rm --memory 4g --memory-swap 4g --name "$container" -p 127.0.0.1::3306 --tmpfs /var/lib/mysql \
     -e MARIADB_ALLOW_EMPTY_ROOT_PASSWORD=1 -e MARIADB_DATABASE=gopcs_tests \
     "${GOPCS_TEST_DB_IMAGE:-mariadb:11}" >/dev/null
   GOPCS_TEST_DB_HOST="$(docker port "$container" 3306/tcp | head -1)"
@@ -66,8 +66,10 @@ if [ -z "${GOPCS_TEST_DB_HOST:-}" ]; then
   fi
 fi
 
+# A run that hangs or keeps growing is stopped, instead of taking the machine down with it.
+php=(timeout --verbose --foreground --kill-after=10 600 php -d memory_limit=1G)
 cd "$plugin_dir"
 export WP_PHPUNIT__TESTS_CONFIG="$plugin_dir/tests/integration/wp-tests-config.php"
 for multisite in 0 1; do
-  WP_MULTISITE=$multisite php vendor/phpunit/phpunit/phpunit -c phpunit-integration.xml "$@"
+  WP_MULTISITE=$multisite "${php[@]}" vendor/phpunit/phpunit/phpunit -c phpunit-integration.xml "$@"
 done

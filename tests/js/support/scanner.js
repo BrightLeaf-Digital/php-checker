@@ -76,7 +76,8 @@ const FORM = `
 function loadScanner(body = FORM) {
 	const errors = [];
 	const virtualConsole = new VirtualConsole();
-	virtualConsole.on('jsdomError', (error) => errors.push(error));
+	// The message only: a failed comparison prints an error object with all it holds, even a whole window.
+	virtualConsole.on('jsdomError', (error) => errors.push(error.message));
 	const { window } = new JSDOM(
 		`<!DOCTYPE html><html><body>${body}</body></html>`,
 		{
